@@ -12,33 +12,68 @@
  * With two upward supports the shelf can only stay level while the CM sits
  * BETWEEN the back and front pegs. Once the CM passes a peg, that peg would
  * have to pull downward, so the shelf tips about the other peg.
+ *
+ * All lengths are stored internally in inches; the units picker only affects
+ * how lengths are displayed (inches or centimetres).
  * ========================================================================= */
 
 const IN_PER_FT = 12;
+const CM_PER_IN = 2.54;
+const KG_PER_LB = 0.45359237;
+const KGPM3_PER_LBFT3 = 16.01846; // lb/ft^3 -> kg/m^3
 const BACK_RAIL_OFFSET_IN = 1.5; // back rail fixed distance from the wall
 const MAX_TIP_ANGLE = 1.32;      // radians (~75 deg) at which we consider it "fallen"
+const RAIL_THICKNESS_IN = 0.5;   // rail width (front-back) in the side view
 
 // ---- State -------------------------------------------------------------
 const state = {
-  widthFt: 3,        // left-right (affects weight only)
-  depthFt: 1,        // front-back (the axis we draw)
-  thicknessIn: 1,    // vertical
-  density: 40,       // lb/ft^3
-  frontRailFrac: 0.75, // front rail position as a fraction of depth
-  weightLb: 20,      // mass of the test weight
-  weightXIn: 6,      // inches from the back edge
-  theta: 0,          // current tip angle (radians)
+  widthIn: 36,        // left-right (affects weight only)
+  depthIn: 20,        // front-back (the axis we draw)
+  thicknessIn: 0.75,  // vertical
+  density: 20,        // lb/ft^3
+  frontRailFrac: 0.75,// front rail position as a fraction of depth
+  weightLb: 20,       // mass of the test weight
+  weightXIn: 10,      // inches from the back edge
+  units: 'in',        // display unit: 'in' | 'cm'
+  weightUnits: 'lb',  // display unit for mass/force: 'lb' | 'kg'
+  theta: 0,           // current tip angle (radians)
 };
 
-const DEFAULTS = { ...state };
+const DEFAULTS = {
+  widthIn: 36,
+  depthIn: 20,
+  thicknessIn: 0.75,
+  density: 20,
+  frontRailFrac: 0.75,
+  weightLb: 20,
+  weightXIn: 10,
+  theta: 0,
+};
+
+// ---- Unit helpers -------------------------------------------------------
+function toDisplay(inches) { return state.units === 'cm' ? inches * CM_PER_IN : inches; }
+function fromDisplay(v) { return state.units === 'cm' ? v / CM_PER_IN : v; }
+function unitSuffix() { return state.units === 'cm' ? 'cm' : 'in'; }
+function fmtLen(inches, d = 1) { return toDisplay(inches).toFixed(d) + ' ' + unitSuffix(); }
+
+function toDisplayW(lb) { return state.weightUnits === 'kg' ? lb * KG_PER_LB : lb; }
+function fromDisplayW(v) { return state.weightUnits === 'kg' ? v / KG_PER_LB : v; }
+function weightSuffix() { return state.weightUnits === 'kg' ? 'kg' : 'lb'; }
+function fmtW(lb, d = 1) { return toDisplayW(lb).toFixed(d) + ' ' + weightSuffix(); }
+
+function toDisplayD(lbft3) { return state.weightUnits === 'kg' ? lbft3 * KGPM3_PER_LBFT3 : lbft3; }
+function fromDisplayD(v) { return state.weightUnits === 'kg' ? v / KGPM3_PER_LBFT3 : v; }
+function densitySuffix() { return state.weightUnits === 'kg' ? 'kg/m\u00B3' : 'lb/ft\u00B3'; }
+function fmtD(lbft3, d = 0) { return toDisplayD(lbft3).toFixed(d) + ' ' + densitySuffix(); }
 
 // ---- Derived physics (recomputed each frame) ----------------------------
 const phys = {};
 
 function computePhysics() {
-  const depthIn = state.depthFt * IN_PER_FT;
+  const widthIn = state.widthIn;
+  const depthIn = state.depthIn;
   const thickFt = state.thicknessIn / IN_PER_FT;
-  const volumeFt3 = state.widthFt * state.depthFt * thickFt;
+  const volumeFt3 = (widthIn / IN_PER_FT) * (depthIn / IN_PER_FT) * thickFt;
   const shelfW = state.density * volumeFt3;
 
   const backX = BACK_RAIL_OFFSET_IN;
@@ -69,7 +104,7 @@ function computePhysics() {
     : null;
 
   Object.assign(phys, {
-    depthIn, thickFt, volumeFt3, shelfW, backX, frontX,
+    widthIn, depthIn, thickFt, volumeFt3, shelfW, backX, frontX,
     weightX, totalW, xCm, nBack, nFront, tipFwdRaw, tipFwd, tipBwd,
   });
 }
@@ -226,28 +261,35 @@ function draw() {
   ctx.fillStyle = '#8b98a9';
   ctx.font = '12px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(state.depthFt.toFixed(2) + ' ft', (sx(0) + sx(depthIn)) / 2, dimY - 7);
+  ctx.fillText(fmtLen(depthIn, 1), (sx(0) + sx(depthIn)) / 2, dimY - 7);
+
+  drawRuler(depthIn);
 }
 
 function drawRail(xWorld, color, label) {
   const x = sx(xWorld);
-  const topY = layout.shelfBottomYpx;
+  const railTopY = 0;                 // rails run the full height of the layout
+  const supportY = layout.shelfBottomYpx; // peg height (shelf rests here)
   const botY = layout.floorY;
+
+  // rail body (full height)
+  const halfW = Math.max(RAIL_THICKNESS_IN / 2 * layout.pxPerInch, 3);
   ctx.fillStyle = color;
-  rr(x - 5, topY - 2, 10, botY - topY + 2, 3);
+  rr(x - halfW, railTopY, halfW * 2, botY - railTopY, 3);
   ctx.fill();
+
   // peg (horizontal bracket sticking forward from the rail)
   ctx.fillStyle = '#8d9db2';
-  rr(x - 3, topY, 20, 11, 3);
+  rr(x - 3, supportY, 20, 11, 3);
   ctx.fill();
   // peg hole
   ctx.fillStyle = '#1c232e';
-  rr(x + 9, topY + 3.5, 4, 4, 1);
+  rr(x + 9, supportY + 3.5, 4, 4, 1);
   ctx.fill();
   // support dot (pivot point)
   ctx.fillStyle = '#e6edf3';
   ctx.beginPath();
-  ctx.arc(x, topY, 3, 0, Math.PI * 2);
+  ctx.arc(x, supportY, 3, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#8b98a9';
@@ -296,7 +338,7 @@ function drawWeight(topY, h, halfPx) {
   ctx.fillStyle = '#0b0d10';
   ctx.font = 'bold 11px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(state.weightLb >= 100 ? 'W' : Math.round(state.weightLb) + ' lb', cx, topY - h / 2 + 4);
+  ctx.fillText(Math.round(toDisplayW(state.weightLb)) + ' ' + weightSuffix(), cx, topY - h / 2 + 4);
 }
 
 function drawCM(topY, botY) {
@@ -340,6 +382,34 @@ function drawForceArrow(xWorld, force, totalW, bottomY) {
   ctx.lineTo(x, bottomY - 4 - len);
   ctx.closePath();
   ctx.fill();
+}
+
+function drawRuler(depthIn) {
+  const baseY = layout.floorY + 4;   // floor line
+  const depthDisplay = toDisplay(depthIn);
+  const majorStep = 5;
+  const labelStep = state.units === 'cm' ? 10 : 5;
+
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#7b8a9c';
+  ctx.font = '10px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+
+  const total = Math.floor(depthDisplay);
+  for (let d = 0; d <= total; d++) {
+    if (d > depthDisplay + 1e-6) break;
+    const x = sx(fromDisplay(d));
+    const major = d % majorStep === 0;
+    const len = major ? 11 : 6;
+    ctx.strokeStyle = major ? '#5a6b80' : '#3d4a5a';
+    ctx.beginPath();
+    ctx.moveTo(x, baseY);
+    ctx.lineTo(x, baseY - len);
+    ctx.stroke();
+    if (major && d % labelStep === 0) {
+      ctx.fillText(String(d), x, baseY - len - 4);
+    }
+  }
 }
 
 // ---- Interaction (drag weight & front rail on the canvas) ---------------
@@ -397,14 +467,14 @@ canvas.addEventListener('pointerup', (e) => {
 
 function setWeightX(xIn) {
   state.weightXIn = clamp(xIn, 0, phys.depthIn);
-  document.getElementById('s-weightx').value = state.weightXIn.toFixed(1);
+  els.weightx.value = toDisplay(state.weightXIn).toFixed(1);
 }
 
 function setFrontRail(px) {
   const frac = (px - layout.originX) / (phys.depthIn * layout.pxPerInch);
   const minFrac = (phys.backX + 0.3) / phys.depthIn;
   state.frontRailFrac = clamp(frac, minFrac, 1);
-  document.getElementById('s-front').value = (state.frontRailFrac * 100).toFixed(1);
+  els.front.value = (state.frontRailFrac * 100).toFixed(1);
 }
 
 // ---- Controls -----------------------------------------------------------
@@ -416,34 +486,65 @@ const els = {
   front: document.getElementById('s-front'),
   weight: document.getElementById('s-weight'),
   weightx: document.getElementById('s-weightx'),
+  units: document.getElementById('s-units'),
+  wunits: document.getElementById('s-wunits'),
 };
 
-els.width.addEventListener('input', () => { state.widthFt = parseFloat(els.width.value); });
-els.depth.addEventListener('input', () => {
-  state.depthFt = parseFloat(els.depth.value);
-  state.weightXIn = clamp(state.weightXIn, 0, state.depthFt * IN_PER_FT);
-  syncSliderRanges();
-});
-els.thick.addEventListener('input', () => { state.thicknessIn = parseFloat(els.thick.value); });
-els.density.addEventListener('input', () => { state.density = parseFloat(els.density.value); });
-els.front.addEventListener('input', () => { state.frontRailFrac = parseFloat(els.front.value) / 100; });
-els.weight.addEventListener('input', () => { state.weightLb = parseFloat(els.weight.value); });
-els.weightx.addEventListener('input', () => { state.weightXIn = parseFloat(els.weightx.value); });
+const lengthSliders = [
+  { el: els.width,   key: 'widthIn',     minIn: 6,    maxIn: 96,   stepIn: 0.5 },
+  { el: els.depth,   key: 'depthIn',     minIn: 6,    maxIn: 48,   stepIn: 0.5 },
+  { el: els.thick,   key: 'thicknessIn', minIn: 0.25, maxIn: 3,    stepIn: 0.05 },
+  { el: els.weightx, key: 'weightXIn',   minIn: 0,    maxIn: null, stepIn: 0.1 },
+];
 
-function syncSliderRanges() {
-  els.weightx.max = (state.depthFt * IN_PER_FT).toFixed(1);
+function syncLengthSlider(s) {
+  const maxIn = s.maxIn == null ? state.depthIn : s.maxIn;
+  s.el.min = toDisplay(s.minIn);
+  s.el.max = toDisplay(maxIn);
+  s.el.step = toDisplay(s.stepIn);
+  s.el.value = toDisplay(state[s.key]);
 }
+function syncLengthSliders() { lengthSliders.forEach(syncLengthSlider); }
+
+els.width.addEventListener('input', () => { state.widthIn = fromDisplay(parseFloat(els.width.value)); });
+els.depth.addEventListener('input', () => {
+  state.depthIn = fromDisplay(parseFloat(els.depth.value));
+  state.weightXIn = clamp(state.weightXIn, 0, state.depthIn);
+  syncLengthSlider(lengthSliders[3]); // weight-position range tracks depth
+});
+els.thick.addEventListener('input', () => { state.thicknessIn = fromDisplay(parseFloat(els.thick.value)); });
+els.weightx.addEventListener('input', () => { state.weightXIn = fromDisplay(parseFloat(els.weightx.value)); });
+els.density.addEventListener('input', () => { state.density = fromDisplayD(parseFloat(els.density.value)); });
+els.front.addEventListener('input', () => { state.frontRailFrac = parseFloat(els.front.value) / 100; });
+els.weight.addEventListener('input', () => { state.weightLb = fromDisplayW(parseFloat(els.weight.value)); });
+els.units.addEventListener('change', () => {
+  state.units = els.units.value;
+  syncLengthSliders();
+});
+
+const weightSliders = [
+  { el: els.weight,  key: 'weightLb', minV: 0, maxV: 100, stepV: 0.5, toDisp: toDisplayW },
+  { el: els.density, key: 'density',  minV: 5, maxV: 120, stepV: 1,   toDisp: toDisplayD },
+];
+
+function syncWeightSlider(s) {
+  s.el.min = s.toDisp(s.minV);
+  s.el.max = s.toDisp(s.maxV);
+  s.el.step = s.toDisp(s.stepV);
+  s.el.value = s.toDisp(state[s.key]);
+}
+function syncWeightSliders() { weightSliders.forEach(syncWeightSlider); }
+
+els.wunits.addEventListener('change', () => {
+  state.weightUnits = els.wunits.value;
+  syncWeightSliders();
+});
 
 document.getElementById('reset').addEventListener('click', () => {
-  Object.assign(state, DEFAULTS, { weightXIn: DEFAULTS.depthFt * IN_PER_FT / 2 });
-  els.width.value = state.widthFt;
-  els.depth.value = state.depthFt;
-  els.thick.value = state.thicknessIn;
-  els.density.value = state.density;
+  Object.assign(state, DEFAULTS);
   els.front.value = (state.frontRailFrac * 100).toFixed(1);
-  els.weight.value = state.weightLb;
-  syncSliderRanges();
-  els.weightx.value = state.weightXIn.toFixed(1);
+  syncLengthSliders();
+  syncWeightSliders();
 });
 
 // ---- Readouts -----------------------------------------------------------
@@ -451,31 +552,30 @@ const fmt1 = (n) => n.toFixed(1);
 const fmt2 = (n) => n.toFixed(2);
 
 function updateReadouts() {
-  document.getElementById('v-width').textContent = state.widthFt.toFixed(1) + ' ft';
-  document.getElementById('v-depth').textContent = state.depthFt.toFixed(2) + ' ft';
-  document.getElementById('v-thick').textContent = state.thicknessIn.toFixed(2) + ' in';
-  document.getElementById('v-density').textContent = state.density + ' lb/ft\u00B3';
+  document.getElementById('v-width').textContent = fmtLen(state.widthIn);
+  document.getElementById('v-depth').textContent = fmtLen(state.depthIn);
+  document.getElementById('v-thick').textContent = fmtLen(state.thicknessIn, 2);
+  document.getElementById('v-density').textContent = fmtD(state.density);
   document.getElementById('v-front').textContent = (state.frontRailFrac * 100).toFixed(0) + '%';
-  document.getElementById('v-weight').textContent = state.weightLb + ' lb';
-  document.getElementById('v-weightx').textContent = fmt1(phys.weightX) + ' in';
-  els.weightx.value = phys.weightX.toFixed(1);
+  document.getElementById('v-weight').textContent = fmtW(state.weightLb, 1);
+  document.getElementById('v-weightx').textContent = fmtLen(phys.weightX);
 
-  document.getElementById('out-shelf-w').textContent = fmt1(phys.shelfW) + ' lb';
+  document.getElementById('out-shelf-w').textContent = fmtW(phys.shelfW);
   document.getElementById('out-volume').textContent = fmt2(phys.volumeFt3) + ' ft\u00B3';
-  document.getElementById('out-total-w').textContent = fmt1(phys.totalW) + ' lb';
-  document.getElementById('out-cm').textContent = fmt1(phys.xCm) + ' in';
-  document.getElementById('out-back').textContent = fmt1(phys.backX) + ' in';
-  document.getElementById('out-front').textContent = fmt1(phys.frontX) + ' in';
+  document.getElementById('out-total-w').textContent = fmtW(phys.totalW);
+  document.getElementById('out-cm').textContent = fmtLen(phys.xCm);
+  document.getElementById('out-back').textContent = fmtLen(phys.backX);
+  document.getElementById('out-front').textContent = fmtLen(phys.frontX);
 
   const nBackEl = document.getElementById('out-n-back');
   const nFrontEl = document.getElementById('out-n-front');
-  nBackEl.textContent = fmt1(phys.nBack) + ' lb';
-  nFrontEl.textContent = fmt1(phys.nFront) + ' lb';
+  nBackEl.textContent = fmtW(phys.nBack);
+  nFrontEl.textContent = fmtW(phys.nFront);
   nBackEl.style.color = phys.nBack < -0.01 ? 'var(--red)' : '';
   nFrontEl.style.color = phys.nFront < -0.01 ? 'var(--red)' : '';
 
-  document.getElementById('out-tip-fwd').textContent = phys.tipFwd == null ? '\u2014' : fmt1(phys.tipFwd) + ' in';
-  document.getElementById('out-tip-bwd').textContent = phys.tipBwd == null ? '\u2014' : fmt1(phys.tipBwd) + ' in';
+  document.getElementById('out-tip-fwd').textContent = phys.tipFwd == null ? '\u2014' : fmtLen(phys.tipFwd);
+  document.getElementById('out-tip-bwd').textContent = phys.tipBwd == null ? '\u2014' : fmtLen(phys.tipBwd);
 
   const badge = document.getElementById('status');
   const st = stability();
@@ -504,22 +604,24 @@ function updateFormula() {
   live.style.display = '';
   nul.style.display = 'none';
 
-  document.getElementById('eqn-xf').textContent = fmt1(phys.frontX);
-  document.getElementById('eqn-ws').textContent = fmt1(phys.shelfW);
-  document.getElementById('eqn-ww').textContent = fmt1(state.weightLb);
-  document.getElementById('eqn-xf2').textContent = fmt1(phys.frontX);
-  document.getElementById('eqn-halfd').textContent = fmt1(phys.depthIn / 2);
+  const fmtNum = (inches) => toDisplay(inches).toFixed(1);
+  document.getElementById('eqn-xf').textContent = fmtNum(phys.frontX);
+  document.getElementById('eqn-ws').textContent = toDisplayW(phys.shelfW).toFixed(1);
+  document.getElementById('eqn-ww').textContent = toDisplayW(state.weightLb).toFixed(1);
+  document.getElementById('eqn-xf2').textContent = fmtNum(phys.frontX);
+  document.getElementById('eqn-halfd').textContent = fmtNum(phys.depthIn / 2);
 
   const res = document.getElementById('eqn-result');
   const raw = phys.tipFwdRaw;
+  const suff = ' ' + unitSuffix();
   if (raw > phys.depthIn + 1e-3) {
-    res.textContent = fmt1(raw) + ' in \u2192 safe anywhere';
+    res.textContent = fmtNum(raw) + suff + ' \u2192 safe anywhere';
     res.className = 'result ok';
   } else if (raw < -1e-3) {
-    res.textContent = fmt1(raw) + ' in \u2192 already tips';
+    res.textContent = fmtNum(raw) + suff + ' \u2192 already tips';
     res.className = 'result warn';
   } else {
-    res.textContent = fmt1(raw) + ' in';
+    res.textContent = fmtNum(raw) + suff;
     res.className = 'result ok';
   }
 }
@@ -540,8 +642,10 @@ function frame(now) {
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
 // ---- Boot ---------------------------------------------------------------
-syncSliderRanges();
-els.weightx.value = state.weightXIn.toFixed(1);
+els.units.value = state.units;
+els.wunits.value = state.weightUnits;
+syncLengthSliders();
+syncWeightSliders();
 computePhysics();
 updateFormula();
 resize();

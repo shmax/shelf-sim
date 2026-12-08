@@ -18,21 +18,39 @@
   <main>
     <aside id="controls">
       <section class="group">
+        <h2>Units</h2>
+        <div class="unit-row">
+          <label class="field-label" for="s-units">Length</label>
+          <select id="s-units">
+            <option value="in" selected>inches</option>
+            <option value="cm">centimeters</option>
+          </select>
+        </div>
+        <div class="unit-row">
+          <label class="field-label" for="s-wunits">Weight</label>
+          <select id="s-wunits">
+            <option value="lb" selected>pounds (lb)</option>
+            <option value="kg">kilograms (kg)</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="group">
         <h2>Dimensions</h2>
         <div class="slider">
           <label for="s-width">Width <span class="hint">(left&ndash;right)</span></label>
-          <input id="s-width" type="range" min="0.5" max="8" step="0.1" value="3" />
-          <span class="val" id="v-width">3.0 ft</span>
+          <input id="s-width" type="range" min="6" max="96" step="0.5" value="36" />
+          <span class="val" id="v-width">36.0 in</span>
         </div>
         <div class="slider">
           <label for="s-depth">Depth <span class="hint">(front&ndash;back)</span></label>
-          <input id="s-depth" type="range" min="0.5" max="4" step="0.05" value="1" />
-          <span class="val" id="v-depth">1.00 ft</span>
+          <input id="s-depth" type="range" min="6" max="48" step="0.5" value="20" />
+          <span class="val" id="v-depth">20.0 in</span>
         </div>
         <div class="slider">
           <label for="s-thick">Thickness</label>
-          <input id="s-thick" type="range" min="0.25" max="3" step="0.05" value="1" />
-          <span class="val" id="v-thick">1.00 in</span>
+          <input id="s-thick" type="range" min="0.25" max="3" step="0.05" value="0.75" />
+          <span class="val" id="v-thick">0.75 in</span>
         </div>
       </section>
 
@@ -40,8 +58,8 @@
         <h2>Material</h2>
         <div class="slider">
           <label for="s-density">Density <span class="hint">(wood &asymp; 40 lb/ft&sup3;)</span></label>
-          <input id="s-density" type="range" min="5" max="120" step="1" value="40" />
-          <span class="val" id="v-density">40 lb/ft&sup3;</span>
+          <input id="s-density" type="range" min="5" max="120" step="1" value="20" />
+          <span class="val" id="v-density">20 lb/ft&sup3;</span>
         </div>
         <p class="note">Shelf weight = density &times; width &times; depth &times; thickness.</p>
       </section>
@@ -68,8 +86,8 @@
         </div>
         <div class="slider">
           <label for="s-weightx">Weight position <span class="hint">(from back)</span></label>
-          <input id="s-weightx" type="range" min="0" max="12" step="0.1" value="6" />
-          <span class="val" id="v-weightx">6.0 in</span>
+          <input id="s-weightx" type="range" min="0" max="20" step="0.1" value="10" />
+          <span class="val" id="v-weightx">10.0 in</span>
         </div>
         <p class="note">Tip: you can also drag the weight (and the front rail) directly on the canvas.</p>
       </section>
