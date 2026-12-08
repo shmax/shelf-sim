@@ -470,7 +470,8 @@ function drawWeight(topY, h, halfPx) {
   ctx.fillStyle = '#0b0d10';
   ctx.font = 'bold 11px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(Math.round(toDisplayW(state.weightLb)) + ' ' + weightSuffix(), cx, topY - h / 2 + 4);
+  const wLabel = toDisplayW(state.weightLb).toFixed(1).replace(/\.0$/, '') + ' ' + weightSuffix();
+  ctx.fillText(wLabel, cx, topY - h / 2 + 4);
 }
 
 function drawCM(topY, botY) {
