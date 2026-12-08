@@ -107,10 +107,10 @@ main {
 .readouts .row b { font-variant-numeric: tabular-nums; font-weight: 600; }
 .readouts .row.highlight b { color: var(--accent); }
 
-#reset {
-  width: 100%;
+.actions { display: flex; gap: 8px; margin: 6px 0 0; }
+.actions button {
+  flex: 1;
   padding: 10px;
-  margin: 6px 0 0;
   background: var(--panel-2);
   color: var(--text);
   border: 1px solid var(--border);
@@ -118,7 +118,14 @@ main {
   font-size: 14px;
   cursor: pointer;
 }
-#reset:hover { background: #232c39; border-color: var(--accent); }
+.actions button:hover { background: #232c39; border-color: var(--accent); }
+.actions button.primary {
+  background: var(--accent);
+  color: #0b0d10;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.actions button.primary:hover { background: #6bb4ff; }
 
 .legend .row { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 12px; color: var(--muted); }
 .sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }

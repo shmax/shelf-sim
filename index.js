@@ -547,6 +547,15 @@ document.getElementById('reset').addEventListener('click', () => {
   syncWeightSliders();
 });
 
+const copyBtn = document.getElementById('copy-link');
+copyBtn.addEventListener('click', () => {
+  copyText(shareURL()).then(() => {
+    const original = copyBtn.textContent;
+    copyBtn.textContent = 'Copied!';
+    setTimeout(() => { copyBtn.textContent = original; }, 1500);
+  });
+});
+
 // ---- Readouts -----------------------------------------------------------
 const fmt1 = (n) => n.toFixed(1);
 const fmt2 = (n) => n.toFixed(2);
@@ -635,15 +644,91 @@ function frame(now) {
   resize();
   draw();
   updateReadouts();
+  syncURL();
   requestAnimationFrame(frame);
 }
 
 // ---- Helpers ------------------------------------------------------------
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
+// ---- URL persistence ----------------------------------------------------
+// State is stored in canonical units (inches, lb, lb/ft^3) so shared links
+// are independent of whatever display units the sharer happened to use.
+function serializeState() {
+  const p = new URLSearchParams();
+  const r = (n) => Math.round(n * 1000) / 1000;
+  p.set('width', r(state.widthIn));
+  p.set('depth', r(state.depthIn));
+  p.set('thick', r(state.thicknessIn));
+  p.set('density', r(state.density));
+  p.set('front', r(state.frontRailFrac));
+  p.set('weight', r(state.weightLb));
+  p.set('weightx', r(state.weightXIn));
+  p.set('units', state.units);
+  p.set('wunits', state.weightUnits);
+  return p.toString();
+}
+
+function loadStateFromURL() {
+  const p = new URLSearchParams(location.search);
+  const get = (k, lo, hi) => {
+    const v = parseFloat(p.get(k));
+    return isFinite(v) ? clamp(v, lo, hi) : null;
+  };
+  state.widthIn = get('width', 6, 96) ?? state.widthIn;
+  state.depthIn = get('depth', 6, 48) ?? state.depthIn;
+  state.thicknessIn = get('thick', 0.25, 3) ?? state.thicknessIn;
+  state.density = get('density', 5, 120) ?? state.density;
+  state.frontRailFrac = get('front', 0, 1) ?? state.frontRailFrac;
+  state.weightLb = get('weight', 0, 100) ?? state.weightLb;
+  state.weightXIn = get('weightx', 0, state.depthIn) ?? state.weightXIn;
+  if (p.get('units') === 'cm') state.units = 'cm';
+  if (p.get('wunits') === 'kg') state.weightUnits = 'kg';
+}
+
+let lastQuery = null;
+function syncURL() {
+  const qs = serializeState();
+  if (qs === lastQuery) return;
+  lastQuery = qs;
+  try {
+    const url = new URL(location.href);
+    url.search = qs ? '?' + qs : '';
+    history.replaceState(null, '', url.href);
+  } catch (_) {}
+}
+
+function shareURL() {
+  const qs = serializeState();
+  const url = new URL(location.href);
+  url.search = qs ? '?' + qs : '';
+  return url.href;
+}
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+  }
+  return Promise.resolve(legacyCopy(text));
+}
+
+function legacyCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try { document.execCommand('copy'); } catch (_) {}
+  document.body.removeChild(ta);
+}
+
 // ---- Boot ---------------------------------------------------------------
+loadStateFromURL();
 els.units.value = state.units;
 els.wunits.value = state.weightUnits;
+els.front.value = (state.frontRailFrac * 100).toFixed(1);
 syncLengthSliders();
 syncWeightSliders();
 computePhysics();
