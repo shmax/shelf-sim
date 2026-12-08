@@ -192,7 +192,7 @@ function draw() {
   const floorY = shelfBottomYpx + railH;
 
   const weightHpx = 22 + Math.min(state.weightLb, 100) * 0.28;
-  const weightFootIn = clamp(1.4 + state.weightLb / 60, 1.5, 4.4);
+  const weightFootIn = clamp(1.4 + state.weightLb / 60, 1.5, 4.4) / 2;
   const weightHalfPx = (weightFootIn / 2) * ppi;
 
   Object.assign(layout, { pxPerInch: ppi, originX, shelfTopYpx, shelfBottomYpx, floorY, weightHpx, weightHalfPx });
@@ -556,7 +556,7 @@ function updateReadouts() {
   document.getElementById('v-depth').textContent = fmtLen(state.depthIn);
   document.getElementById('v-thick').textContent = fmtLen(state.thicknessIn, 2);
   document.getElementById('v-density').textContent = fmtD(state.density);
-  document.getElementById('v-front').textContent = (state.frontRailFrac * 100).toFixed(0) + '%';
+  document.getElementById('v-front').textContent = (state.frontRailFrac * 100).toFixed(0) + '% \u00B7 ' + fmtLen(phys.frontX);
   document.getElementById('v-weight').textContent = fmtW(state.weightLb, 1);
   document.getElementById('v-weightx').textContent = fmtLen(phys.weightX);
 
