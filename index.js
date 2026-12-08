@@ -31,7 +31,7 @@ const state = {
   depthIn: 20,        // front-back (the axis we draw)
   thicknessIn: 0.75,  // vertical
   density: 20,        // lb/ft^3
-  frontRailFrac: 0.75,// front rail position as a fraction of depth
+  frontRailFrac: 0.6, // front rail position as a fraction of depth (12 in)
   weightLb: 8,        // mass of the test weight
   weightXIn: 10,      // inches from the back edge
   units: 'in',        // display unit: 'in' | 'cm'
@@ -45,7 +45,7 @@ const DEFAULTS = {
   depthIn: 20,
   thicknessIn: 0.75,
   density: 20,
-  frontRailFrac: 0.75,
+  frontRailFrac: 0.6,
   weightLb: 8,
   weightXIn: 10,
   theta: 0,
