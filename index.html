@@ -3,128 +3,136 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Shelf Tip Simulator</title>
+  <title data-i18n="app.title">Shelf Tip Simulator</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header>
-    <h1>Shelf Tip Simulator</h1>
-    <p class="subtitle">
+    <h1 data-i18n="app.title">Shelf Tip Simulator</h1>
+    <p class="subtitle" data-i18n="app.subtitle">
       A shelf resting on two vertical rails (each with 2 pegs = 4 pegs total) — side view.
-      The <strong>front rail position</strong> decides how easily the shelf tips when you load it.
+      The front rail position decides how easily the shelf tips when you load it.
     </p>
   </header>
 
   <main>
     <aside id="controls">
       <section class="group">
-        <h2>Units</h2>
+        <h2 data-i18n="lang.title">Language</h2>
+        <select id="s-lang">
+          <option value="en" selected>English</option>
+          <option value="zh">中文</option>
+        </select>
+      </section>
+
+      <section class="group">
+        <h2 data-i18n="units.title">Units</h2>
         <div class="unit-row">
-          <label class="field-label" for="s-units">Length</label>
+          <label class="field-label" for="s-units" data-i18n="units.length">Length</label>
           <select id="s-units">
-            <option value="in" selected>inches</option>
-            <option value="cm">centimeters</option>
+            <option value="in" selected data-i18n="units.inches">inches</option>
+            <option value="cm" data-i18n="units.centimeters">centimeters</option>
           </select>
         </div>
         <div class="unit-row">
-          <label class="field-label" for="s-wunits">Weight</label>
+          <label class="field-label" for="s-wunits" data-i18n="units.weight">Weight</label>
           <select id="s-wunits">
-            <option value="lb" selected>pounds (lb)</option>
-            <option value="kg">kilograms (kg)</option>
+            <option value="lb" selected data-i18n="units.pounds">pounds (lb)</option>
+            <option value="kg" data-i18n="units.kilograms">kilograms (kg)</option>
           </select>
         </div>
       </section>
 
       <section class="group">
-        <h2>Dimensions</h2>
+        <h2 data-i18n="dims.title">Dimensions</h2>
         <div class="slider">
-          <label for="s-width">Width <span class="hint">(left&ndash;right)</span></label>
+          <label for="s-width"><span data-i18n="dims.width">Width</span> <span class="hint" data-i18n="dims.widthHint">(left&ndash;right)</span></label>
           <input id="s-width" type="range" min="6" max="96" step="0.5" value="36" />
           <span class="val" id="v-width">36.0 in</span>
         </div>
         <div class="slider">
-          <label for="s-depth">Depth <span class="hint">(front&ndash;back)</span></label>
+          <label for="s-depth"><span data-i18n="dims.depth">Depth</span> <span class="hint" data-i18n="dims.depthHint">(front&ndash;back)</span></label>
           <input id="s-depth" type="range" min="6" max="48" step="0.5" value="20" />
           <span class="val" id="v-depth">20.0 in</span>
         </div>
         <div class="slider">
-          <label for="s-thick">Thickness</label>
+          <label for="s-thick" data-i18n="dims.thickness">Thickness</label>
           <input id="s-thick" type="range" min="0.25" max="3" step="0.05" value="0.75" />
           <span class="val" id="v-thick">0.75 in</span>
         </div>
       </section>
 
       <section class="group">
-        <h2>Material</h2>
+        <h2 data-i18n="material.title">Material</h2>
         <div class="slider">
-          <label for="s-density">Density <span class="hint">(wood &asymp; 40 lb/ft&sup3;)</span></label>
+          <label for="s-density"><span data-i18n="material.density">Density</span> <span class="hint" data-i18n="material.densityHint">(wood &asymp; 40 lb/ft&sup3;)</span></label>
           <input id="s-density" type="range" min="5" max="120" step="1" value="20" />
           <span class="val" id="v-density">20 lb/ft&sup3;</span>
         </div>
-        <p class="note">Shelf weight = density &times; width &times; depth &times; thickness.</p>
+        <p class="note" data-i18n="material.note">Shelf weight = density &times; width &times; depth &times; thickness.</p>
       </section>
 
       <section class="group">
-        <h2>Supports</h2>
+        <h2 data-i18n="supports.title">Supports</h2>
         <div class="slider">
-          <label for="s-front">Front rail position</label>
+          <label for="s-front" data-i18n="supports.frontRail">Front rail position</label>
           <input id="s-front" type="range" min="0" max="100" step="0.5" value="75" />
           <span class="val" id="v-front">75%</span>
         </div>
-        <p class="note">
+        <p class="note" data-i18n="supports.note">
           Back rail is fixed 1.5&nbsp;in from the wall. Slide the front rail toward the
           middle and the shelf gets tippy; push it toward the front and it stabilizes.
         </p>
       </section>
 
       <section class="group">
-        <h2>Weight</h2>
+        <h2 data-i18n="weight.title">Weight</h2>
         <div class="slider">
-          <label for="s-weight">Weight mass</label>
+          <label for="s-weight" data-i18n="weight.mass">Weight mass</label>
           <input id="s-weight" type="range" min="0" max="100" step="0.5" value="8" />
           <span class="val" id="v-weight">8 lb</span>
         </div>
         <div class="slider">
-          <label for="s-weightx">Weight position <span class="hint">(from back)</span></label>
+          <label for="s-weightx"><span data-i18n="weight.position">Weight position</span> <span class="hint" data-i18n="weight.positionHint">(from back)</span></label>
           <input id="s-weightx" type="range" min="0" max="20" step="0.1" value="10" />
           <span class="val" id="v-weightx">10.0 in</span>
         </div>
-        <p class="note">Tip: you can also drag the weight (and the front rail) directly on the canvas.</p>
+        <p class="note" data-i18n="weight.note">Tip: you can also drag the weight (and the front rail) directly on the canvas.</p>
       </section>
 
       <section class="group readouts">
-        <h2>Physics</h2>
-        <div class="row"><span>Shelf weight</span><b id="out-shelf-w">—</b></div>
-        <div class="row"><span>Shelf volume</span><b id="out-volume">—</b></div>
-        <div class="row"><span>Total weight</span><b id="out-total-w">—</b></div>
-        <div class="row"><span>Center of mass</span><b id="out-cm">—</b></div>
-        <div class="row"><span>Back rail</span><b id="out-back">—</b></div>
-        <div class="row"><span>Front rail</span><b id="out-front">—</b></div>
-        <div class="row"><span>Force on back peg</span><b id="out-n-back">—</b></div>
-        <div class="row"><span>Force on front peg</span><b id="out-n-front">—</b></div>
-        <div class="row highlight"><span>Max weight position (forward tip)</span><b id="out-tip-fwd">—</b></div>
-        <div class="row highlight"><span>Min weight position (backward tip)</span><b id="out-tip-bwd">—</b></div>
+        <h2 data-i18n="physics.title">Physics</h2>
+        <div class="row"><span data-i18n="physics.shelfWeight">Shelf weight</span><b id="out-shelf-w">—</b></div>
+        <div class="row"><span data-i18n="physics.volume">Shelf volume</span><b id="out-volume">—</b></div>
+        <div class="row"><span data-i18n="physics.totalWeight">Total weight</span><b id="out-total-w">—</b></div>
+        <div class="row"><span data-i18n="physics.cm">Center of mass</span><b id="out-cm">—</b></div>
+        <div class="row"><span data-i18n="physics.backRail">Back rail</span><b id="out-back">—</b></div>
+        <div class="row"><span data-i18n="physics.frontRail">Front rail</span><b id="out-front">—</b></div>
+        <div class="row"><span data-i18n="physics.forceBack">Force on back peg</span><b id="out-n-back">—</b></div>
+        <div class="row"><span data-i18n="physics.forceFront">Force on front peg</span><b id="out-n-front">—</b></div>
+        <div class="row highlight"><span data-i18n="physics.maxWeightPos">Max weight position (forward tip)</span><b id="out-tip-fwd">—</b></div>
+        <div class="row highlight"><span data-i18n="physics.minWeightPos">Min weight position (backward tip)</span><b id="out-tip-bwd">—</b></div>
       </section>
 
       <div class="actions">
-        <button id="copy-link" class="primary">Copy link</button>
-        <button id="reset">Reset</button>
+        <button id="copy-link" class="primary" data-i18n="actions.copy">Copy link</button>
+        <button id="reset" data-i18n="actions.reset">Reset</button>
       </div>
 
       <section class="group legend">
-        <h2>Legend</h2>
-        <div class="row"><i class="sw sw-shelf"></i><span>Shelf</span></div>
-        <div class="row"><i class="sw sw-over"></i><span>Unsupported overhang</span></div>
-        <div class="row"><i class="sw sw-weight"></i><span>Weight</span></div>
-        <div class="row"><i class="sw sw-cm"></i><span>Center of mass</span></div>
-        <div class="row"><i class="sw sw-rail"></i><span>Rail / peg</span></div>
+        <h2 data-i18n="legend.title">Legend</h2>
+        <div class="row"><i class="sw sw-shelf"></i><span data-i18n="legend.shelf">Shelf</span></div>
+        <div class="row"><i class="sw sw-over"></i><span data-i18n="legend.overhang">Unsupported overhang</span></div>
+        <div class="row"><i class="sw sw-weight"></i><span data-i18n="legend.weight">Weight</span></div>
+        <div class="row"><i class="sw sw-cm"></i><span data-i18n="legend.cm">Center of mass</span></div>
+        <div class="row"><i class="sw sw-rail"></i><span data-i18n="legend.rail">Rail / peg</span></div>
       </section>
     </aside>
 
     <section id="stage">
       <canvas id="canvas"></canvas>
       <div id="formula" class="formula">
-        <div class="title">Forward tipping point</div>
+        <div class="title" data-i18n="formula.title">Forward tipping point</div>
         <div class="eq">
           <span class="v xw">x<sub>w</sub></span> =
           <span class="v xf">x<sub>f</sub></span> +
@@ -143,7 +151,7 @@
           <span class="equals">=</span>
           <span class="result" id="eqn-result"></span>
         </div>
-        <div class="eq hint" id="eq-null">Add a weight to compute the tipping point</div>
+        <div class="eq hint" id="eq-null" data-i18n="formula.hint">Add a weight to compute the tipping point</div>
       </div>
       <div id="status" class="badge stable">STABLE</div>
     </section>

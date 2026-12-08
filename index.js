@@ -36,6 +36,7 @@ const state = {
   weightXIn: 10,      // inches from the back edge
   units: 'in',        // display unit: 'in' | 'cm'
   weightUnits: 'lb',  // display unit for mass/force: 'lb' | 'kg'
+  lang: 'en',         // UI language: 'en' | 'zh'
   theta: 0,           // current tip angle (radians)
 };
 
@@ -49,6 +50,145 @@ const DEFAULTS = {
   weightXIn: 10,
   theta: 0,
 };
+
+// ---- Internationalization ----------------------------------------------
+const STRINGS = {
+  en: {
+    'app.title': 'Shelf Tip Simulator',
+    'app.subtitle': 'A shelf resting on two vertical rails (each with 2 pegs = 4 pegs total) — side view. The front rail position decides how easily the shelf tips when you load it.',
+    'lang.title': 'Language',
+    'units.title': 'Units',
+    'units.length': 'Length',
+    'units.weight': 'Weight',
+    'units.inches': 'inches',
+    'units.centimeters': 'centimeters',
+    'units.pounds': 'pounds (lb)',
+    'units.kilograms': 'kilograms (kg)',
+    'dims.title': 'Dimensions',
+    'dims.width': 'Width',
+    'dims.widthHint': '(left–right)',
+    'dims.depth': 'Depth',
+    'dims.depthHint': '(front–back)',
+    'dims.thickness': 'Thickness',
+    'material.title': 'Material',
+    'material.density': 'Density',
+    'material.densityHint': '(wood ≈ 40 lb/ft³)',
+    'material.note': 'Shelf weight = density × width × depth × thickness.',
+    'supports.title': 'Supports',
+    'supports.frontRail': 'Front rail position',
+    'supports.note': 'Back rail is fixed 1.5 in from the wall. Slide the front rail toward the middle and the shelf gets tippy; push it toward the front and it stabilizes.',
+    'weight.title': 'Weight',
+    'weight.mass': 'Weight mass',
+    'weight.position': 'Weight position',
+    'weight.positionHint': '(from back)',
+    'weight.note': 'Tip: you can also drag the weight (and the front rail) directly on the canvas.',
+    'physics.title': 'Physics',
+    'physics.shelfWeight': 'Shelf weight',
+    'physics.volume': 'Shelf volume',
+    'physics.totalWeight': 'Total weight',
+    'physics.cm': 'Center of mass',
+    'physics.backRail': 'Back rail',
+    'physics.frontRail': 'Front rail',
+    'physics.forceBack': 'Force on back peg',
+    'physics.forceFront': 'Force on front peg',
+    'physics.maxWeightPos': 'Max weight position (forward tip)',
+    'physics.minWeightPos': 'Min weight position (backward tip)',
+    'actions.copy': 'Copy link',
+    'actions.copied': 'Copied!',
+    'actions.reset': 'Reset',
+    'legend.title': 'Legend',
+    'legend.shelf': 'Shelf',
+    'legend.overhang': 'Unsupported overhang',
+    'legend.weight': 'Weight',
+    'legend.cm': 'Center of mass',
+    'legend.rail': 'Rail / peg',
+    'canvas.wall': 'WALL',
+    'canvas.backRail': 'Back rail (fixed)',
+    'canvas.frontRail': 'Front rail',
+    'canvas.cm': 'CM',
+    'formula.title': 'Forward tipping point',
+    'formula.hint': 'Add a weight to compute the tipping point',
+    'formula.safeAnywhere': 'safe anywhere',
+    'formula.alreadyTips': 'already tips',
+    'status.stable': 'STABLE',
+    'status.tippingForward': 'TIPPING FORWARD',
+    'status.tippingBackward': 'TIPPING BACKWARD',
+    'status.fallen': 'FALLEN',
+  },
+  zh: {
+    'app.title': '搁板倾翻模拟器',
+    'app.subtitle': '搁板架在两条竖直导轨上（每条导轨 2 个销，共 4 个销）——侧视图。前轨的位置决定了放置重物时搁板倾翻的难易程度。',
+    'lang.title': '语言',
+    'units.title': '单位',
+    'units.length': '长度',
+    'units.weight': '重量',
+    'units.inches': '英寸',
+    'units.centimeters': '厘米',
+    'units.pounds': '磅 (lb)',
+    'units.kilograms': '千克 (kg)',
+    'dims.title': '尺寸',
+    'dims.width': '宽度',
+    'dims.widthHint': '（左右）',
+    'dims.depth': '深度',
+    'dims.depthHint': '（前后）',
+    'dims.thickness': '厚度',
+    'material.title': '材料',
+    'material.density': '密度',
+    'material.densityHint': '（木材约 40 lb/ft³）',
+    'material.note': '搁板重量 = 密度 × 宽度 × 深度 × 厚度。',
+    'supports.title': '支撑',
+    'supports.frontRail': '前轨位置',
+    'supports.note': '后轨固定在距墙 1.5 英寸处。将前轨向中间移动，搁板会更容易倾翻；向前移动则会更稳定。',
+    'weight.title': '配重',
+    'weight.mass': '配重质量',
+    'weight.position': '配重位置',
+    'weight.positionHint': '（距后沿）',
+    'weight.note': '提示：您也可以直接在画布上拖动配重（以及前轨）。',
+    'physics.title': '物理',
+    'physics.shelfWeight': '搁板重量',
+    'physics.volume': '搁板体积',
+    'physics.totalWeight': '总重量',
+    'physics.cm': '质心',
+    'physics.backRail': '后轨',
+    'physics.frontRail': '前轨',
+    'physics.forceBack': '后销受力',
+    'physics.forceFront': '前销受力',
+    'physics.maxWeightPos': '最大配重位置（前倾）',
+    'physics.minWeightPos': '最小配重位置（后倾）',
+    'actions.copy': '复制链接',
+    'actions.copied': '已复制！',
+    'actions.reset': '重置',
+    'legend.title': '图例',
+    'legend.shelf': '搁板',
+    'legend.overhang': '无支撑悬伸',
+    'legend.weight': '配重',
+    'legend.cm': '质心',
+    'legend.rail': '导轨 / 销',
+    'canvas.wall': '墙',
+    'canvas.backRail': '后轨（固定）',
+    'canvas.frontRail': '前轨',
+    'canvas.cm': '质心',
+    'formula.title': '前倾临界点',
+    'formula.hint': '添加配重以计算临界点',
+    'formula.safeAnywhere': '任意位置都安全',
+    'formula.alreadyTips': '已倾翻',
+    'status.stable': '稳定',
+    'status.tippingForward': '向前倾翻',
+    'status.tippingBackward': '向后倾翻',
+    'status.fallen': '已倾倒',
+  },
+};
+
+function t(key) {
+  return (STRINGS[state.lang] && STRINGS[state.lang][key]) ?? STRINGS.en[key] ?? key;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.getAttribute('data-i18n'));
+  });
+}
 
 // ---- Unit helpers -------------------------------------------------------
 function toDisplay(inches) { return state.units === 'cm' ? inches * CM_PER_IN : inches; }
@@ -219,7 +359,7 @@ function draw() {
   ctx.fillStyle = '#8b98a9';
   ctx.font = '12px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('WALL', wallX + 13, floorY + 24);
+  ctx.fillText(t('canvas.wall'), wallX + 13, floorY + 24);
 
   const st = stability();
   const pivot = st === 'backward'
@@ -227,8 +367,8 @@ function draw() {
     : { x: sx(phys.frontX), y: shelfBottomYpx };
 
   // ---- Rails & pegs (fixed to the wall — they don't rotate) ----
-  drawRail(phys.backX, '#6b7c93', 'Back rail (fixed)');
-  drawRail(phys.frontX, '#7d8fa6', 'Front rail');
+  drawRail(phys.backX, '#6b7c93', t('canvas.backRail'));
+  drawRail(phys.frontX, '#7d8fa6', t('canvas.frontRail'));
 
   // ---- Shelf + weight (rotating about the active pivot) ----
   ctx.save();
@@ -353,7 +493,7 @@ function drawCM(topY, botY) {
   ctx.fillStyle = '#ffb020';
   ctx.font = '11px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('CM', cx, botY + 26);
+  ctx.fillText(t('canvas.cm'), cx, botY + 26);
 }
 
 function drawForceArrow(xWorld, force, totalW, bottomY) {
@@ -503,6 +643,7 @@ const els = {
   weightx: document.getElementById('s-weightx'),
   units: document.getElementById('s-units'),
   wunits: document.getElementById('s-wunits'),
+  lang: document.getElementById('s-lang'),
 };
 
 const lengthSliders = [
@@ -555,6 +696,11 @@ els.wunits.addEventListener('change', () => {
   syncWeightSliders();
 });
 
+els.lang.addEventListener('change', () => {
+  state.lang = els.lang.value;
+  applyLanguage();
+});
+
 document.getElementById('reset').addEventListener('click', () => {
   Object.assign(state, DEFAULTS);
   els.front.value = (state.frontRailFrac * 100).toFixed(1);
@@ -565,9 +711,8 @@ document.getElementById('reset').addEventListener('click', () => {
 const copyBtn = document.getElementById('copy-link');
 copyBtn.addEventListener('click', () => {
   copyText(shareURL()).then(() => {
-    const original = copyBtn.textContent;
-    copyBtn.textContent = 'Copied!';
-    setTimeout(() => { copyBtn.textContent = original; }, 1500);
+    copyBtn.textContent = t('actions.copied');
+    setTimeout(() => { copyBtn.textContent = t('actions.copy'); }, 1500);
   });
 });
 
@@ -604,13 +749,13 @@ function updateReadouts() {
   const badge = document.getElementById('status');
   const st = stability();
   if (st === 'stable') {
-    badge.textContent = 'STABLE';
+    badge.textContent = t('status.stable');
     badge.className = 'badge stable';
   } else if (st === 'forward') {
-    badge.textContent = Math.abs(state.theta) > MAX_TIP_ANGLE * 0.9 ? 'FALLEN' : 'TIPPING FORWARD';
+    badge.textContent = Math.abs(state.theta) > MAX_TIP_ANGLE * 0.9 ? t('status.fallen') : t('status.tippingForward');
     badge.className = 'badge forward';
   } else {
-    badge.textContent = Math.abs(state.theta) > MAX_TIP_ANGLE * 0.9 ? 'FALLEN' : 'TIPPING BACKWARD';
+    badge.textContent = Math.abs(state.theta) > MAX_TIP_ANGLE * 0.9 ? t('status.fallen') : t('status.tippingBackward');
     badge.className = 'badge backward';
   }
 
@@ -639,10 +784,10 @@ function updateFormula() {
   const raw = phys.tipFwdRaw;
   const suff = ' ' + unitSuffix();
   if (raw > phys.depthIn + 1e-3) {
-    res.textContent = fmtNum(raw) + suff + ' \u2192 safe anywhere';
+    res.textContent = fmtNum(raw) + suff + ' \u2192 ' + t('formula.safeAnywhere');
     res.className = 'result ok';
   } else if (raw < -1e-3) {
-    res.textContent = fmtNum(raw) + suff + ' \u2192 already tips';
+    res.textContent = fmtNum(raw) + suff + ' \u2192 ' + t('formula.alreadyTips');
     res.className = 'result warn';
   } else {
     res.textContent = fmtNum(raw) + suff;
@@ -681,6 +826,7 @@ function serializeState() {
   p.set('weightx', r(state.weightXIn));
   p.set('units', state.units);
   p.set('wunits', state.weightUnits);
+  p.set('lang', state.lang);
   return p.toString();
 }
 
@@ -699,6 +845,7 @@ function loadStateFromURL() {
   state.weightXIn = get('weightx', 0, state.depthIn) ?? state.weightXIn;
   if (p.get('units') === 'cm') state.units = 'cm';
   if (p.get('wunits') === 'kg') state.weightUnits = 'kg';
+  if (p.get('lang') === 'zh') state.lang = 'zh';
 }
 
 let lastQuery = null;
@@ -741,11 +888,13 @@ function legacyCopy(text) {
 
 // ---- Boot ---------------------------------------------------------------
 loadStateFromURL();
+els.lang.value = state.lang;
 els.units.value = state.units;
 els.wunits.value = state.weightUnits;
 els.front.value = (state.frontRailFrac * 100).toFixed(1);
 syncLengthSliders();
 syncWeightSliders();
+applyLanguage();
 computePhysics();
 updateFormula();
 resize();
