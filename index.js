@@ -32,7 +32,7 @@ const state = {
   thicknessIn: 0.75,  // vertical
   density: 20,        // lb/ft^3
   frontRailFrac: 0.75,// front rail position as a fraction of depth
-  weightLb: 20,       // mass of the test weight
+  weightLb: 8,        // mass of the test weight
   weightXIn: 10,      // inches from the back edge
   units: 'in',        // display unit: 'in' | 'cm'
   weightUnits: 'lb',  // display unit for mass/force: 'lb' | 'kg'
@@ -45,7 +45,7 @@ const DEFAULTS = {
   thicknessIn: 0.75,
   density: 20,
   frontRailFrac: 0.75,
-  weightLb: 20,
+  weightLb: 8,
   weightXIn: 10,
   theta: 0,
 };
@@ -191,7 +191,7 @@ function draw() {
   const railH = clamp(9 * ppi, 84, 210);
   const floorY = shelfBottomYpx + railH;
 
-  const weightHpx = 22 + Math.min(state.weightLb, 100) * 0.28;
+  const weightHpx = 20 + Math.min(state.weightLb, 100) * 0.5;
   const weightFootIn = clamp(1.4 + state.weightLb / 60, 1.5, 4.4) / 2;
   const weightHalfPx = (weightFootIn / 2) * ppi;
 
