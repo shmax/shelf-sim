@@ -1,0 +1,191 @@
+:root {
+  --bg: #0e1116;
+  --panel: #161b23;
+  --panel-2: #1c232e;
+  --border: #2a3442;
+  --text: #e6edf3;
+  --muted: #8b98a9;
+  --accent: #4ea1ff;
+  --green: #37d67a;
+  --red: #ff5c5c;
+  --orange: #ffb020;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+body { display: flex; flex-direction: column; }
+
+header {
+  padding: 16px 24px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0.2px; }
+.subtitle { margin: 6px 0 0; color: var(--muted); font-size: 13px; max-width: 960px; }
+
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  min-height: 0;
+}
+
+#controls {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 16px 18px 24px;
+  overflow-y: auto;
+}
+
+.group { margin-bottom: 20px; }
+.group h2 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+}
+
+.slider { margin-bottom: 12px; }
+.slider label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+.slider .hint { color: var(--muted); font-size: 11px; }
+
+.slider input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.slider .val {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.note { color: var(--muted); font-size: 12px; margin: 4px 0 0; line-height: 1.45; }
+
+.readouts .row {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.readouts .row:last-child { border-bottom: none; }
+.readouts .row span { color: var(--muted); }
+.readouts .row b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.readouts .row.highlight b { color: var(--accent); }
+
+#reset {
+  width: 100%;
+  padding: 10px;
+  margin: 6px 0 0;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+#reset:hover { background: #232c39; border-color: var(--accent); }
+
+.legend .row { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 12px; color: var(--muted); }
+.sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.sw-shelf { background: #c8874a; }
+.sw-over { background: rgba(255, 92, 92, 0.55); }
+.sw-weight { background: #4ea1ff; }
+.sw-cm { background: #ffb020; }
+.sw-rail { background: #6b7c93; }
+
+#stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: radial-gradient(120% 120% at 50% 0%, #151b24 0%, var(--bg) 70%);
+}
+
+#canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#canvas.grabbing { cursor: grabbing; }
+
+.badge {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #0b0d10;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+.badge.stable { background: var(--green); }
+.badge.forward { background: var(--red); color: #fff; }
+.badge.backward { background: var(--orange); color: #1a1204; }
+
+.formula {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  max-width: min(480px, calc(100% - 32px));
+  padding: 12px 16px 14px;
+  background: rgba(13, 17, 23, 0.84);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+}
+.formula .title {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.eq {
+  font-family: "STIX Two Math", "Cambria Math", Cambria, Georgia, "Times New Roman", serif;
+  font-size: 1.3rem;
+  line-height: 1.35;
+  color: var(--text);
+}
+.eq.live { margin-top: 9px; font-size: 1.18rem; }
+.eq .v { font-style: italic; }
+.eq sub { font-size: 0.6em; }
+.eq .xw { color: var(--accent); }
+.eq .xf { color: #8fa3bd; }
+.eq .ws { color: #c8874a; }
+.eq .ww { color: #4ea1ff; }
+.eq .half { color: var(--muted); }
+.eq .num { font-style: normal; font-variant-numeric: tabular-nums; }
+.eq .equals { margin: 0 4px; }
+.eq .result { font-weight: 600; font-style: normal; }
+.eq .result.ok { color: var(--green); }
+.eq .result.warn { color: var(--red); }
+.eq.hint { color: var(--muted); font-size: 1.02rem; }
+.frac { display: inline-block; vertical-align: middle; text-align: center; margin: 0 2px; line-height: 1.1; }
+.frac .top { display: block; border-bottom: 1.5px solid var(--muted); padding: 0 4px 1px; }
+.frac .bot { display: block; padding: 1px 4px 0; }
+
+@media (max-width: 760px) {
+  main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  #controls { border-right: none; border-bottom: 1px solid var(--border); max-height: 45vh; }
+  #stage { min-height: 55vh; }
+}

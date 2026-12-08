@@ -1,0 +1,548 @@
+'use strict';
+
+/* =========================================================================
+ * Shelf Tip Simulator
+ * -------------------------------------------------------------------------
+ * A single shelf rests on two vertical rails (back rail fixed near the wall,
+ * front rail adjustable). Each rail carries 2 pegs (left/right) = 4 pegs
+ * total; this 2D side view shows the front/back cross-section, so we see one
+ * peg per rail.
+ *
+ * Physics: the shelf + placed weight has a combined center of mass (CM).
+ * With two upward supports the shelf can only stay level while the CM sits
+ * BETWEEN the back and front pegs. Once the CM passes a peg, that peg would
+ * have to pull downward, so the shelf tips about the other peg.
+ * ========================================================================= */
+
+const IN_PER_FT = 12;
+const BACK_RAIL_OFFSET_IN = 1.5; // back rail fixed distance from the wall
+const MAX_TIP_ANGLE = 1.32;      // radians (~75 deg) at which we consider it "fallen"
+
+// ---- State -------------------------------------------------------------
+const state = {
+  widthFt: 3,        // left-right (affects weight only)
+  depthFt: 1,        // front-back (the axis we draw)
+  thicknessIn: 1,    // vertical
+  density: 40,       // lb/ft^3
+  frontRailFrac: 0.75, // front rail position as a fraction of depth
+  weightLb: 20,      // mass of the test weight
+  weightXIn: 6,      // inches from the back edge
+  theta: 0,          // current tip angle (radians)
+};
+
+const DEFAULTS = { ...state };
+
+// ---- Derived physics (recomputed each frame) ----------------------------
+const phys = {};
+
+function computePhysics() {
+  const depthIn = state.depthFt * IN_PER_FT;
+  const thickFt = state.thicknessIn / IN_PER_FT;
+  const volumeFt3 = state.widthFt * state.depthFt * thickFt;
+  const shelfW = state.density * volumeFt3;
+
+  const backX = BACK_RAIL_OFFSET_IN;
+  // Front rail can't pass the back rail; keep a tiny gap.
+  const frontX = Math.min(depthIn, Math.max(backX + 0.3, state.frontRailFrac * depthIn));
+
+  const weightX = Math.min(depthIn, Math.max(0, state.weightXIn));
+
+  const totalW = shelfW + state.weightLb;
+  const xCm = totalW > 0 ? (shelfW * (depthIn / 2) + state.weightLb * weightX) / totalW : depthIn / 2;
+
+  // Normal (support) forces when stable — negative values mean "would tip".
+  const span = frontX - backX;
+  let nBack = 0;
+  let nFront = 0;
+  if (span > 0) {
+    nBack = totalW * (frontX - xCm) / span;
+    nFront = totalW * (xCm - backX) / span;
+  }
+
+  // Weight position (in) at which the CM lands exactly on the front/back peg.
+  const tipFwdRaw = state.weightLb > 0
+    ? (frontX * totalW - shelfW * (depthIn / 2)) / state.weightLb
+    : null;
+  const tipFwd = tipFwdRaw == null ? null : clamp(tipFwdRaw, 0, depthIn);
+  const tipBwd = state.weightLb > 0
+    ? clamp((backX * totalW - shelfW * (depthIn / 2)) / state.weightLb, 0, depthIn)
+    : null;
+
+  Object.assign(phys, {
+    depthIn, thickFt, volumeFt3, shelfW, backX, frontX,
+    weightX, totalW, xCm, nBack, nFront, tipFwdRaw, tipFwd, tipBwd,
+  });
+}
+
+function stability() {
+  const eps = 0.002;
+  if (phys.xCm > phys.frontX + eps) return 'forward';
+  if (phys.xCm < phys.backX - eps) return 'backward';
+  return 'stable';
+}
+
+// ---- Tip dynamics -------------------------------------------------------
+function update(dt) {
+  computePhysics();
+  const st = stability();
+  let target = 0;
+  let strength = 0;
+  if (st === 'forward') {
+    target = MAX_TIP_ANGLE;
+    strength = clamp((phys.xCm - phys.frontX) / Math.max(phys.depthIn * 0.4, 1), 0, 1);
+  } else if (st === 'backward') {
+    target = -MAX_TIP_ANGLE;
+    strength = clamp((phys.backX - phys.xCm) / Math.max(phys.depthIn * 0.4, 1), 0, 1);
+  }
+  const rate = st === 'stable' ? 3.0 : 1.8 + strength * 7;
+  state.theta += (target - state.theta) * (1 - Math.exp(-rate * dt));
+}
+
+// ---- Canvas setup -------------------------------------------------------
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const stage = document.getElementById('stage');
+
+let dpr = 1;
+let lastW = 0;
+let lastH = 0;
+let lastDpr = 0;
+const layout = { pxPerInch: 1, originX: 0, shelfTopYpx: 0, shelfBottomYpx: 0, floorY: 0, weightHpx: 0, weightHalfPx: 0 };
+
+function resize() {
+  const w = stage.clientWidth;
+  const h = stage.clientHeight;
+  const d = Math.max(1, window.devicePixelRatio || 1);
+  if (w === lastW && h === lastH && d === lastDpr) return;
+  lastW = w;
+  lastH = h;
+  lastDpr = d;
+  dpr = d;
+  canvas.width = Math.round(w * d);
+  canvas.height = Math.round(h * d);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+
+// ---- Drawing ------------------------------------------------------------
+function sx(xIn) { return layout.originX + xIn * layout.pxPerInch; }
+
+function rr(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function draw() {
+  const cw = stage.clientWidth;
+  const ch = stage.clientHeight;
+  ctx.clearRect(0, 0, cw, ch);
+
+  const depthIn = phys.depthIn;
+  const L = 110; const R = 130; const T = 30;
+  const availW = cw - L - R;
+  let ppi = Math.min(availW / depthIn, 44);
+  ppi = Math.max(ppi, 5);
+  const originX = L + (availW - depthIn * ppi) / 2;
+
+  const shelfTopYpx = T + 96;
+  const thickPx = Math.max(state.thicknessIn * ppi, 4);
+  const shelfBottomYpx = shelfTopYpx + thickPx;
+  const railH = clamp(9 * ppi, 84, 210);
+  const floorY = shelfBottomYpx + railH;
+
+  const weightHpx = 22 + Math.min(state.weightLb, 100) * 0.28;
+  const weightFootIn = clamp(1.4 + state.weightLb / 60, 1.5, 4.4);
+  const weightHalfPx = (weightFootIn / 2) * ppi;
+
+  Object.assign(layout, { pxPerInch: ppi, originX, shelfTopYpx, shelfBottomYpx, floorY, weightHpx, weightHalfPx });
+
+  // Floor + wall
+  ctx.strokeStyle = '#3a4757';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(24, floorY + 4);
+  ctx.lineTo(cw - 24, floorY + 4);
+  ctx.stroke();
+
+  const wallX = originX - 26;
+  ctx.fillStyle = '#1a212b';
+  ctx.fillRect(wallX, T - 6, 26, floorY - T + 10);
+  ctx.strokeStyle = '#2a3442';
+  ctx.strokeRect(wallX, T - 6, 26, floorY - T + 10);
+  // hatch
+  ctx.strokeStyle = '#242e3a';
+  ctx.lineWidth = 1;
+  for (let y = T; y < floorY; y += 10) {
+    ctx.beginPath(); ctx.moveTo(wallX + 2, y); ctx.lineTo(wallX + 24, y - 10); ctx.stroke();
+  }
+  ctx.fillStyle = '#8b98a9';
+  ctx.font = '12px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('WALL', wallX + 13, floorY + 24);
+
+  const st = stability();
+  const pivot = st === 'backward'
+    ? { x: sx(phys.backX), y: shelfBottomYpx }
+    : { x: sx(phys.frontX), y: shelfBottomYpx };
+
+  // ---- Rails & pegs (fixed to the wall — they don't rotate) ----
+  drawRail(phys.backX, '#6b7c93', 'Back rail (fixed)');
+  drawRail(phys.frontX, '#7d8fa6', 'Front rail');
+
+  // ---- Shelf + weight (rotating about the active pivot) ----
+  ctx.save();
+  ctx.translate(pivot.x, pivot.y);
+  ctx.rotate(state.theta);
+  ctx.translate(-pivot.x, -pivot.y);
+
+  drawShelf(originX, depthIn, shelfTopYpx, shelfBottomYpx, thickPx);
+  if (state.weightLb > 0.01) drawWeight(shelfTopYpx, weightHpx, weightHalfPx);
+  drawCM(shelfTopYpx, shelfBottomYpx);
+
+  ctx.restore();
+
+  // ---- Support force arrows (only meaningful when stable) ----
+  if (st === 'stable') {
+    drawForceArrow(phys.backX, phys.nBack, phys.totalW, shelfBottomYpx);
+    drawForceArrow(phys.frontX, phys.nFront, phys.totalW, shelfBottomYpx);
+  }
+
+  // ---- Dimension annotation (fixed frame) ----
+  const dimY = shelfBottomYpx + 40;
+  ctx.strokeStyle = '#5a6b80';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(sx(0), dimY);
+  ctx.lineTo(sx(depthIn), dimY);
+  ctx.moveTo(sx(0), dimY - 5); ctx.lineTo(sx(0), dimY + 5);
+  ctx.moveTo(sx(depthIn), dimY - 5); ctx.lineTo(sx(depthIn), dimY + 5);
+  ctx.stroke();
+  ctx.fillStyle = '#8b98a9';
+  ctx.font = '12px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(state.depthFt.toFixed(2) + ' ft', (sx(0) + sx(depthIn)) / 2, dimY - 7);
+}
+
+function drawRail(xWorld, color, label) {
+  const x = sx(xWorld);
+  const topY = layout.shelfBottomYpx;
+  const botY = layout.floorY;
+  ctx.fillStyle = color;
+  rr(x - 5, topY - 2, 10, botY - topY + 2, 3);
+  ctx.fill();
+  // peg (horizontal bracket sticking forward from the rail)
+  ctx.fillStyle = '#8d9db2';
+  rr(x - 3, topY, 20, 11, 3);
+  ctx.fill();
+  // peg hole
+  ctx.fillStyle = '#1c232e';
+  rr(x + 9, topY + 3.5, 4, 4, 1);
+  ctx.fill();
+  // support dot (pivot point)
+  ctx.fillStyle = '#e6edf3';
+  ctx.beginPath();
+  ctx.arc(x, topY, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#8b98a9';
+  ctx.font = '11px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, x, botY + 18);
+}
+
+function drawShelf(originX, depthIn, topY, botY, thickPx) {
+  const x0 = sx(0);
+  const x1 = sx(depthIn);
+  const over = sx(phys.frontX);
+  const under = sx(phys.backX);
+
+  // supported region (subtle green)
+  ctx.fillStyle = 'rgba(55, 214, 122, 0.10)';
+  ctx.fillRect(under, topY, over - under, thickPx);
+  // unsupported overhangs (red tint)
+  ctx.fillStyle = 'rgba(255, 92, 92, 0.22)';
+  ctx.fillRect(over, topY, x1 - over, thickPx);
+  ctx.fillRect(x0, topY, under - x0, thickPx);
+
+  // shelf body
+  ctx.fillStyle = '#c8874a';
+  rr(x0, topY, x1 - x0, thickPx, Math.min(3, thickPx / 2));
+  ctx.fill();
+  ctx.strokeStyle = '#8a5c31';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // top highlight
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.beginPath();
+  ctx.moveTo(x0 + 2, topY + 1);
+  ctx.lineTo(x1 - 2, topY + 1);
+  ctx.stroke();
+}
+
+function drawWeight(topY, h, halfPx) {
+  const cx = sx(phys.weightX);
+  ctx.fillStyle = '#4ea1ff';
+  rr(cx - halfPx, topY - h, halfPx * 2, h, 3);
+  ctx.fill();
+  ctx.strokeStyle = '#2f74c4';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#0b0d10';
+  ctx.font = 'bold 11px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(state.weightLb >= 100 ? 'W' : Math.round(state.weightLb) + ' lb', cx, topY - h / 2 + 4);
+}
+
+function drawCM(topY, botY) {
+  const cx = sx(phys.xCm);
+  ctx.strokeStyle = 'rgba(255, 176, 32, 0.5)';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(cx, topY - layout.weightHpx - 8);
+  ctx.lineTo(cx, botY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // triangle marker below the shelf
+  ctx.fillStyle = '#ffb020';
+  ctx.beginPath();
+  ctx.moveTo(cx - 7, botY + 4);
+  ctx.lineTo(cx + 7, botY + 4);
+  ctx.lineTo(cx, botY + 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ffb020';
+  ctx.font = '11px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('CM', cx, botY + 26);
+}
+
+function drawForceArrow(xWorld, force, totalW, bottomY) {
+  if (totalW <= 0) return;
+  const x = sx(xWorld);
+  const frac = clamp(force / totalW, 0, 1);
+  const len = 8 + frac * 34;
+  ctx.strokeStyle = '#37d67a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, bottomY - 4);
+  ctx.lineTo(x, bottomY - 4 - len);
+  ctx.stroke();
+  ctx.fillStyle = '#37d67a';
+  ctx.beginPath();
+  ctx.moveTo(x - 5, bottomY - 4 - len + 6);
+  ctx.lineTo(x + 5, bottomY - 4 - len + 6);
+  ctx.lineTo(x, bottomY - 4 - len);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// ---- Interaction (drag weight & front rail on the canvas) ---------------
+let dragMode = null; // 'weight' | 'frontRail'
+
+function hitTest(px, py) {
+  const near = (a, b, d) => Math.abs(a - b) <= d;
+  // front peg target
+  if (near(px, sx(phys.frontX), 16) && near(py, layout.shelfBottomYpx + 6, 18)) return 'frontRail';
+  // weight block
+  if (state.weightLb > 0.01) {
+    const wcx = sx(phys.weightX);
+    const wcy = layout.shelfTopYpx - layout.weightHpx / 2;
+    if (near(px, wcx, layout.weightHalfPx + 8) && near(py, wcy, layout.weightHpx / 2 + 8)) return 'weight';
+  }
+  // shelf top band (place the weight anywhere)
+  const bandTop = layout.shelfTopYpx - layout.weightHpx - 14;
+  const bandBot = layout.shelfBottomYpx + 14;
+  const inX = px >= layout.originX - 10 && px <= layout.originX + phys.depthIn * layout.pxPerInch + 10;
+  if (inX && py >= bandTop && py <= bandBot) return 'weight';
+  return null;
+}
+
+function worldXFromPointer(px) {
+  return clamp((px - layout.originX) / layout.pxPerInch, 0, phys.depthIn);
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (Math.abs(state.theta) > 0.05) return; // don't grab while tipping
+  const rect = canvas.getBoundingClientRect();
+  const px = e.clientX - rect.left;
+  const py = e.clientY - rect.top;
+  const mode = hitTest(px, py);
+  if (!mode) return;
+  dragMode = mode;
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add('grabbing');
+  if (mode === 'weight') setWeightX(worldXFromPointer(px));
+  else setFrontRail(px);
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!dragMode) return;
+  const rect = canvas.getBoundingClientRect();
+  const px = e.clientX - rect.left;
+  if (dragMode === 'weight') setWeightX(worldXFromPointer(px));
+  else setFrontRail(px);
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  dragMode = null;
+  canvas.classList.remove('grabbing');
+  try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+});
+
+function setWeightX(xIn) {
+  state.weightXIn = clamp(xIn, 0, phys.depthIn);
+  document.getElementById('s-weightx').value = state.weightXIn.toFixed(1);
+}
+
+function setFrontRail(px) {
+  const frac = (px - layout.originX) / (phys.depthIn * layout.pxPerInch);
+  const minFrac = (phys.backX + 0.3) / phys.depthIn;
+  state.frontRailFrac = clamp(frac, minFrac, 1);
+  document.getElementById('s-front').value = (state.frontRailFrac * 100).toFixed(1);
+}
+
+// ---- Controls -----------------------------------------------------------
+const els = {
+  width: document.getElementById('s-width'),
+  depth: document.getElementById('s-depth'),
+  thick: document.getElementById('s-thick'),
+  density: document.getElementById('s-density'),
+  front: document.getElementById('s-front'),
+  weight: document.getElementById('s-weight'),
+  weightx: document.getElementById('s-weightx'),
+};
+
+els.width.addEventListener('input', () => { state.widthFt = parseFloat(els.width.value); });
+els.depth.addEventListener('input', () => {
+  state.depthFt = parseFloat(els.depth.value);
+  state.weightXIn = clamp(state.weightXIn, 0, state.depthFt * IN_PER_FT);
+  syncSliderRanges();
+});
+els.thick.addEventListener('input', () => { state.thicknessIn = parseFloat(els.thick.value); });
+els.density.addEventListener('input', () => { state.density = parseFloat(els.density.value); });
+els.front.addEventListener('input', () => { state.frontRailFrac = parseFloat(els.front.value) / 100; });
+els.weight.addEventListener('input', () => { state.weightLb = parseFloat(els.weight.value); });
+els.weightx.addEventListener('input', () => { state.weightXIn = parseFloat(els.weightx.value); });
+
+function syncSliderRanges() {
+  els.weightx.max = (state.depthFt * IN_PER_FT).toFixed(1);
+}
+
+document.getElementById('reset').addEventListener('click', () => {
+  Object.assign(state, DEFAULTS, { weightXIn: DEFAULTS.depthFt * IN_PER_FT / 2 });
+  els.width.value = state.widthFt;
+  els.depth.value = state.depthFt;
+  els.thick.value = state.thicknessIn;
+  els.density.value = state.density;
+  els.front.value = (state.frontRailFrac * 100).toFixed(1);
+  els.weight.value = state.weightLb;
+  syncSliderRanges();
+  els.weightx.value = state.weightXIn.toFixed(1);
+});
+
+// ---- Readouts -----------------------------------------------------------
+const fmt1 = (n) => n.toFixed(1);
+const fmt2 = (n) => n.toFixed(2);
+
+function updateReadouts() {
+  document.getElementById('v-width').textContent = state.widthFt.toFixed(1) + ' ft';
+  document.getElementById('v-depth').textContent = state.depthFt.toFixed(2) + ' ft';
+  document.getElementById('v-thick').textContent = state.thicknessIn.toFixed(2) + ' in';
+  document.getElementById('v-density').textContent = state.density + ' lb/ft\u00B3';
+  document.getElementById('v-front').textContent = (state.frontRailFrac * 100).toFixed(0) + '%';
+  document.getElementById('v-weight').textContent = state.weightLb + ' lb';
+  document.getElementById('v-weightx').textContent = fmt1(phys.weightX) + ' in';
+  els.weightx.value = phys.weightX.toFixed(1);
+
+  document.getElementById('out-shelf-w').textContent = fmt1(phys.shelfW) + ' lb';
+  document.getElementById('out-volume').textContent = fmt2(phys.volumeFt3) + ' ft\u00B3';
+  document.getElementById('out-total-w').textContent = fmt1(phys.totalW) + ' lb';
+  document.getElementById('out-cm').textContent = fmt1(phys.xCm) + ' in';
+  document.getElementById('out-back').textContent = fmt1(phys.backX) + ' in';
+  document.getElementById('out-front').textContent = fmt1(phys.frontX) + ' in';
+
+  const nBackEl = document.getElementById('out-n-back');
+  const nFrontEl = document.getElementById('out-n-front');
+  nBackEl.textContent = fmt1(phys.nBack) + ' lb';
+  nFrontEl.textContent = fmt1(phys.nFront) + ' lb';
+  nBackEl.style.color = phys.nBack < -0.01 ? 'var(--red)' : '';
+  nFrontEl.style.color = phys.nFront < -0.01 ? 'var(--red)' : '';
+
+  document.getElementById('out-tip-fwd').textContent = phys.tipFwd == null ? '\u2014' : fmt1(phys.tipFwd) + ' in';
+  document.getElementById('out-tip-bwd').textContent = phys.tipBwd == null ? '\u2014' : fmt1(phys.tipBwd) + ' in';
+
+  const badge = document.getElementById('status');
+  const st = stability();
+  if (st === 'stable') {
+    badge.textContent = 'STABLE';
+    badge.className = 'badge stable';
+  } else if (st === 'forward') {
+    badge.textContent = Math.abs(state.theta) > MAX_TIP_ANGLE * 0.9 ? 'FALLEN' : 'TIPPING FORWARD';
+    badge.className = 'badge forward';
+  } else {
+    badge.textContent = Math.abs(state.theta) > MAX_TIP_ANGLE * 0.9 ? 'FALLEN' : 'TIPPING BACKWARD';
+    badge.className = 'badge backward';
+  }
+
+  updateFormula();
+}
+
+function updateFormula() {
+  const live = document.getElementById('eq-live');
+  const nul = document.getElementById('eq-null');
+  if (phys.tipFwdRaw == null) {
+    live.style.display = 'none';
+    nul.style.display = '';
+    return;
+  }
+  live.style.display = '';
+  nul.style.display = 'none';
+
+  document.getElementById('eqn-xf').textContent = fmt1(phys.frontX);
+  document.getElementById('eqn-ws').textContent = fmt1(phys.shelfW);
+  document.getElementById('eqn-ww').textContent = fmt1(state.weightLb);
+  document.getElementById('eqn-xf2').textContent = fmt1(phys.frontX);
+  document.getElementById('eqn-halfd').textContent = fmt1(phys.depthIn / 2);
+
+  const res = document.getElementById('eqn-result');
+  const raw = phys.tipFwdRaw;
+  if (raw > phys.depthIn + 1e-3) {
+    res.textContent = fmt1(raw) + ' in \u2192 safe anywhere';
+    res.className = 'result ok';
+  } else if (raw < -1e-3) {
+    res.textContent = fmt1(raw) + ' in \u2192 already tips';
+    res.className = 'result warn';
+  } else {
+    res.textContent = fmt1(raw) + ' in';
+    res.className = 'result ok';
+  }
+}
+
+// ---- Main loop ----------------------------------------------------------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  update(dt);
+  resize();
+  draw();
+  updateReadouts();
+  requestAnimationFrame(frame);
+}
+
+// ---- Helpers ------------------------------------------------------------
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// ---- Boot ---------------------------------------------------------------
+syncSliderRanges();
+els.weightx.value = state.weightXIn.toFixed(1);
+computePhysics();
+updateFormula();
+resize();
+requestAnimationFrame(frame);

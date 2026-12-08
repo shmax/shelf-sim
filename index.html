@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shelf Tip Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Shelf Tip Simulator</h1>
+    <p class="subtitle">
+      A shelf resting on two vertical rails (each with 2 pegs = 4 pegs total) — side view.
+      The <strong>front rail position</strong> decides how easily the shelf tips when you load it.
+    </p>
+  </header>
+
+  <main>
+    <aside id="controls">
+      <section class="group">
+        <h2>Dimensions</h2>
+        <div class="slider">
+          <label for="s-width">Width <span class="hint">(left&ndash;right)</span></label>
+          <input id="s-width" type="range" min="0.5" max="8" step="0.1" value="3" />
+          <span class="val" id="v-width">3.0 ft</span>
+        </div>
+        <div class="slider">
+          <label for="s-depth">Depth <span class="hint">(front&ndash;back)</span></label>
+          <input id="s-depth" type="range" min="0.5" max="4" step="0.05" value="1" />
+          <span class="val" id="v-depth">1.00 ft</span>
+        </div>
+        <div class="slider">
+          <label for="s-thick">Thickness</label>
+          <input id="s-thick" type="range" min="0.25" max="3" step="0.05" value="1" />
+          <span class="val" id="v-thick">1.00 in</span>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2>Material</h2>
+        <div class="slider">
+          <label for="s-density">Density <span class="hint">(wood &asymp; 40 lb/ft&sup3;)</span></label>
+          <input id="s-density" type="range" min="5" max="120" step="1" value="40" />
+          <span class="val" id="v-density">40 lb/ft&sup3;</span>
+        </div>
+        <p class="note">Shelf weight = density &times; width &times; depth &times; thickness.</p>
+      </section>
+
+      <section class="group">
+        <h2>Supports</h2>
+        <div class="slider">
+          <label for="s-front">Front rail position</label>
+          <input id="s-front" type="range" min="0" max="100" step="0.5" value="75" />
+          <span class="val" id="v-front">75%</span>
+        </div>
+        <p class="note">
+          Back rail is fixed 1.5&nbsp;in from the wall. Slide the front rail toward the
+          middle and the shelf gets tippy; push it toward the front and it stabilizes.
+        </p>
+      </section>
+
+      <section class="group">
+        <h2>Weight</h2>
+        <div class="slider">
+          <label for="s-weight">Weight mass</label>
+          <input id="s-weight" type="range" min="0" max="100" step="0.5" value="20" />
+          <span class="val" id="v-weight">20 lb</span>
+        </div>
+        <div class="slider">
+          <label for="s-weightx">Weight position <span class="hint">(from back)</span></label>
+          <input id="s-weightx" type="range" min="0" max="12" step="0.1" value="6" />
+          <span class="val" id="v-weightx">6.0 in</span>
+        </div>
+        <p class="note">Tip: you can also drag the weight (and the front rail) directly on the canvas.</p>
+      </section>
+
+      <section class="group readouts">
+        <h2>Physics</h2>
+        <div class="row"><span>Shelf weight</span><b id="out-shelf-w">—</b></div>
+        <div class="row"><span>Shelf volume</span><b id="out-volume">—</b></div>
+        <div class="row"><span>Total weight</span><b id="out-total-w">—</b></div>
+        <div class="row"><span>Center of mass</span><b id="out-cm">—</b></div>
+        <div class="row"><span>Back rail</span><b id="out-back">—</b></div>
+        <div class="row"><span>Front rail</span><b id="out-front">—</b></div>
+        <div class="row"><span>Force on back peg</span><b id="out-n-back">—</b></div>
+        <div class="row"><span>Force on front peg</span><b id="out-n-front">—</b></div>
+        <div class="row highlight"><span>Max weight position (forward tip)</span><b id="out-tip-fwd">—</b></div>
+        <div class="row highlight"><span>Min weight position (backward tip)</span><b id="out-tip-bwd">—</b></div>
+      </section>
+
+      <button id="reset">Reset</button>
+
+      <section class="group legend">
+        <h2>Legend</h2>
+        <div class="row"><i class="sw sw-shelf"></i><span>Shelf</span></div>
+        <div class="row"><i class="sw sw-over"></i><span>Unsupported overhang</span></div>
+        <div class="row"><i class="sw sw-weight"></i><span>Weight</span></div>
+        <div class="row"><i class="sw sw-cm"></i><span>Center of mass</span></div>
+        <div class="row"><i class="sw sw-rail"></i><span>Rail / peg</span></div>
+      </section>
+    </aside>
+
+    <section id="stage">
+      <canvas id="canvas"></canvas>
+      <div id="formula" class="formula">
+        <div class="title">Forward tipping point</div>
+        <div class="eq">
+          <span class="v xw">x<sub>w</sub></span> =
+          <span class="v xf">x<sub>f</sub></span> +
+          <span class="frac"><span class="top"><span class="v ws">W<sub>s</sub></span></span><span class="bot"><span class="v ww">W<sub>w</sub></span></span></span>
+          &middot;
+          (<span class="v xf">x<sub>f</sub></span> &minus;
+          <span class="frac"><span class="top">D</span><span class="bot">2</span></span>)
+        </div>
+        <div class="eq live" id="eq-live">
+          <span class="v xw">x<sub>w</sub></span> =
+          <span class="num xf" id="eqn-xf"></span> +
+          <span class="frac"><span class="top"><span class="num ws" id="eqn-ws"></span></span><span class="bot"><span class="num ww" id="eqn-ww"></span></span></span>
+          &middot;
+          (<span class="num xf" id="eqn-xf2"></span> &minus;
+          <span class="num half" id="eqn-halfd"></span>)
+          <span class="equals">=</span>
+          <span class="result" id="eqn-result"></span>
+        </div>
+        <div class="eq hint" id="eq-null">Add a weight to compute the tipping point</div>
+      </div>
+      <div id="status" class="badge stable">STABLE</div>
+    </section>
+  </main>
+
+  <script src="index.js"></script>
+</body>
+</html>
