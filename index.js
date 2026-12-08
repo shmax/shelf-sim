@@ -278,14 +278,6 @@ function drawRail(xWorld, color, label) {
   rr(x - halfW, railTopY, halfW * 2, botY - railTopY, 3);
   ctx.fill();
 
-  // peg (horizontal bracket sticking forward from the rail)
-  ctx.fillStyle = '#8d9db2';
-  rr(x - 3, supportY, 20, 11, 3);
-  ctx.fill();
-  // peg hole
-  ctx.fillStyle = '#1c232e';
-  rr(x + 9, supportY + 3.5, 4, 4, 1);
-  ctx.fill();
   // support dot (pivot point)
   ctx.fillStyle = '#e6edf3';
   ctx.beginPath();
