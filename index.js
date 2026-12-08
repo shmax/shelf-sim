@@ -417,24 +417,38 @@ let dragMode = null; // 'weight' | 'frontRail'
 
 function hitTest(px, py) {
   const near = (a, b, d) => Math.abs(a - b) <= d;
-  // front peg target
-  if (near(px, sx(phys.frontX), 16) && near(py, layout.shelfBottomYpx + 6, 18)) return 'frontRail';
-  // weight block
+
+  // Weight block (highest priority — drawn on top)
   if (state.weightLb > 0.01) {
     const wcx = sx(phys.weightX);
     const wcy = layout.shelfTopYpx - layout.weightHpx / 2;
     if (near(px, wcx, layout.weightHalfPx + 8) && near(py, wcy, layout.weightHpx / 2 + 8)) return 'weight';
   }
-  // shelf top band (place the weight anywhere)
+
+  // Front rail — grabbable along its visible length (above and below the shelf)
+  const fx = sx(phys.frontX);
+  if (near(px, fx, 16)) {
+    const above = py >= 0 && py <= layout.shelfTopYpx + 6;
+    const below = py >= layout.shelfBottomYpx - 6 && py <= layout.floorY + 24;
+    if (above || below) return 'frontRail';
+  }
+
+  // Shelf top band (click anywhere on the shelf to place the weight)
   const bandTop = layout.shelfTopYpx - layout.weightHpx - 14;
   const bandBot = layout.shelfBottomYpx + 14;
   const inX = px >= layout.originX - 10 && px <= layout.originX + phys.depthIn * layout.pxPerInch + 10;
   if (inX && py >= bandTop && py <= bandBot) return 'weight';
+
   return null;
 }
 
 function worldXFromPointer(px) {
   return clamp((px - layout.originX) / layout.pxPerInch, 0, phys.depthIn);
+}
+
+function updateHoverCursor(px, py) {
+  const grabbable = Math.abs(state.theta) <= 0.05 && hitTest(px, py);
+  canvas.style.cursor = grabbable ? 'grab' : 'default';
 }
 
 canvas.addEventListener('pointerdown', (e) => {
@@ -446,23 +460,32 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!mode) return;
   dragMode = mode;
   canvas.setPointerCapture(e.pointerId);
-  canvas.classList.add('grabbing');
+  canvas.style.cursor = 'grabbing';
   if (mode === 'weight') setWeightX(worldXFromPointer(px));
   else setFrontRail(px);
 });
 
 canvas.addEventListener('pointermove', (e) => {
-  if (!dragMode) return;
   const rect = canvas.getBoundingClientRect();
   const px = e.clientX - rect.left;
-  if (dragMode === 'weight') setWeightX(worldXFromPointer(px));
-  else setFrontRail(px);
+  const py = e.clientY - rect.top;
+  if (dragMode) {
+    if (dragMode === 'weight') setWeightX(worldXFromPointer(px));
+    else setFrontRail(px);
+    return;
+  }
+  updateHoverCursor(px, py);
 });
 
 canvas.addEventListener('pointerup', (e) => {
   dragMode = null;
-  canvas.classList.remove('grabbing');
   try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  const rect = canvas.getBoundingClientRect();
+  updateHoverCursor(e.clientX - rect.left, e.clientY - rect.top);
+});
+
+canvas.addEventListener('pointerleave', () => {
+  if (!dragMode) canvas.style.cursor = 'default';
 });
 
 function setWeightX(xIn) {
